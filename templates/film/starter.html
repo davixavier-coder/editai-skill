@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Motion</title>
+<meta name="viewport" content="width=1080, height=1920">
+<link rel="stylesheet" href="./runtime/fonts.css">
+<style>
+/* ambrosio-edit-viral · base de motion (NÃO é um visual pronto: troque cores, fontes, chão e cenas pela estética da pessoa
+   e pela marca da ferramenta do vídeo, seguindo motion/SKILL.md). Formato: 1080x1920, fundo transparente.
+   FLUTUA = sem chão, acima da cabeça (meça o topo da cabeça num frame; normalmente y 120-520).
+   TELA CHEIA = chão próprio cobrindo tudo. Faixa da legenda (perfil legendas.y, ~1525-1625) sempre livre. */
+:root { --ink: #141413; --soft: #6b6b75; --accent: #934eef; --head: "Inter", system-ui, sans-serif;
+  --fs: 0 24px 56px rgba(20,20,40,.20), 0 6px 16px rgba(20,20,19,.12); }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
+#main { position: absolute; inset: 0; overflow: hidden; color: var(--ink); font-family: var(--head); font-weight: 500; }
+#plate { position: absolute; inset: 0; background: url(assets/plate.png) 0 0/1080px 1920px; display: none; }
+html[data-plate] #plate { display: block; }                       /* preview: copie para preview.html com <html data-plate> */
+.scene, .tw, .fg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+.tw { overflow: hidden; filter: blur(var(--b, 0px)); }
+.ground { position: absolute; left: -60px; top: -60px; width: 1200px; height: 2040px; background: radial-gradient(90% 60% at 50% 45%, #fbf9ff 0%, #ece6fb 100%); }
+/* chão claro: escureça a base (faixa da legenda, y ~1480-1680) pra legenda branca ter contraste */
+.ground::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 620px; background: linear-gradient(180deg, rgba(20,16,40,0) 0%, rgba(20,16,40,.38) 55%, rgba(20,16,40,.5) 100%); }
+.center { position: absolute; left: 0; width: 1080px; text-align: center; white-space: pre; }
+.head { font-weight: 900; letter-spacing: -0.03em; }
+.card { position: absolute; background: #fff; border-radius: 28px; box-shadow: var(--fs); }
+.pill { position: absolute; height: 84px; padding: 0 32px; border-radius: 42px; font-size: 40px; line-height: 84px; font-weight: 800; white-space: pre; box-shadow: var(--fs); background: var(--ink); color: #fff; }
+.stamp { position: absolute; border: 8px solid currentColor; border-radius: 20px; text-align: center; font-weight: 900; white-space: pre; }
+.cursor { position: absolute; left: 0; top: 0; width: 64px; height: 80px; z-index: 50; }
+.cursor svg { position: absolute; left: -4px; top: -4px; filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+</style>
+</head>
+<body>
+<div id="main">
+<div id="plate"></div>
+<!-- EXEMPLO (troque): 1 flutuante, 1 tela cheia, a palavra do CTA em tela cheia -->
+<section id="sc1" class="scene"><div class="fg" id="f1"></div></section>
+<section id="sc2" class="scene"><div class="tw" id="tw2"><div class="ground"></div><div class="fg" id="f2"></div></div></section>
+<section id="sc3" class="scene"><div class="tw" id="tw3"><div class="ground"></div><div class="fg" id="f3"></div></div></section>
+</div>
+<script src="./runtime/vendor/gsap.min.js"></script>
+<script src="./runtime/motion.js"></script>
+<script src="./cat.js"></script>
+<script src="./timeline.js"></script>   <!-- aev.py timeline <projeto> -->
+<script>
+const TL = window.TL, FPS = TL.fps;
+const M = Motion.film({ fps: FPS, duration: TL.total / FPS, width: 1080, height: 1920, clock: 'smooth' });
+const $ = s => typeof s === 'string' ? document.querySelector(s) : s;
+const el = (tag, css, html, parent, id) => { const e = document.createElement(tag); e.style.cssText = 'position:absolute;' + (css || ''); if (html != null) e.innerHTML = html; if (id) e.id = id; if (parent) $(parent).appendChild(e); return e; };
+const range = n => Array.from({ length: n }, (_, i) => i);
+const wrap = sel => { const e = $(sel); if (e.parentNode.id === e.id + '_w') return '#' + e.id + '_w'; const w = document.createElement('div'); w.id = e.id + '_w'; w.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0'; e.parentNode.insertBefore(w, e); w.appendChild(e); return '#' + w.id; };
+function bob(sel, a, b, amp = 5, per = 66, ph = 0) { const k = []; let i = 0; for (let f = a; f <= b; f += per / 2, i++) k.push([f, i === 0 ? 0 : ((i + ph) % 2 ? -amp : amp), 'softInOut']); M.kf(wrap(sel), 'y', k); }
+// frame de uma palavra falada: F('estrelas') = 1ª vez; F('dia', 2) = 2ª vez; F('Duix', 1, 300) = 1ª a partir do frame 300
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+function F(word, nth = 1, from = 0) { let k = 0; for (const w of TL.words) if (w.f >= from && norm(w.w) === norm(word) && ++k === nth) return w.f; console.warn('palavra não achada', word); return from; }
+const SEG = TL.segs.map(s => s.g);                    // início de cada segmento (cortes)
+// som: o efeito do editonny (id em editonny/visuals/library/effects/effects.json) toca com o impacto neste frame
+const sfx = (f, id) => M.mark(f, 'sfx', id);
+const pop = (sel, f, from = { y: 40, scale: .9 }, id = 'pop-ui-3', frames = 10) => { M.enter(sel, { at: f, frames, ease: 'softLand', from }); if (id) sfx(f, id); };
+const slam = (sel, f, s0 = 2.2, id = 'mouth-pop-4') => { M.enter(sel, { at: f, frames: 7, ease: 'crashIn', from: { scale: s0, blur: 6 } }); if (id) sfx(f, id); };
+
+/* ---------- telas cheias: transição + janelas da silhueta (eventos 'full' in/out) ---------- */
+const TRANS = 'dissolve';   // perfil transicoes.tela_cheia: dissolve | up | left | iris
+function fullIn(tw, c, kind = TRANS) {
+  const f0 = c - (kind === 'dissolve' ? 6 : 7);
+  if (kind === 'dissolve') { M.show(tw, f0); M.kf(tw, 'opacity', [[f0, 0], [c + 2, 1, 'softInOut']]); M.kf(tw, '--b', [[f0, 24], [c + 2, 0, 'softInOut']], { fmt: v => v + 'px' }); sfx(f0, 'swish-1'); }
+  if (kind === 'up') { M.enter(tw, { at: f0, frames: 7, ease: 'whip', from: { y: 1920 }, smear: { axis: 'y', px: 70, frames: 4 } }); sfx(f0, 'whoosh-3'); }
+  if (kind === 'left') { M.enter(tw, { at: f0, frames: 7, ease: 'whip', from: { x: 1080 }, smear: { axis: 'x', px: 70, frames: 4 } }); sfx(f0, 'whoosh-3'); }
+  if (kind === 'iris') { M.show(tw, f0); M.kf(tw, 'clipPath', [[f0, 'inset(45% 40% 45% 40% round 90px)'], [c, 'inset(0% 0% 0% 0% round 0px)', 'whip']]); sfx(f0, 'swish-2'); }
+  return f0;
+}
+function fullOut(tw, c, kind = TRANS) {
+  if (kind === 'dissolve') { M.kf(tw, 'opacity', [[c - 2, 1], [c + 6, 0, 'softInOut']]); M.kf(tw, '--b', [[c - 2, 0], [c + 6, 24, 'softInOut']], { fmt: v => v + 'px' }); M.hide(tw, c + 7); return c + 6; }
+  if (kind === 'up') M.exit(wrap(tw), { at: c, frames: 8, ease: 'accelExit', to: { y: -1920 }, smear: true, hide: true });
+  if (kind === 'left') M.exit(wrap(tw), { at: c, frames: 8, ease: 'accelExit', to: { x: -1080 }, smear: true, hide: true });
+  if (kind === 'iris') M.kf(tw, 'clipPath', [[c, 'inset(0% 0% 0% 0% round 0px)'], [c + 7, 'inset(48% 46% 48% 46% round 90px)', 'accelExit']]);
+  return c + 7;
+}
+// tela cheia [a, b): kin/kout false = sem transição (encadeada com outra tela cheia, que entra por cima)
+function fullScene(sc, tw, a, b, kin = true, kout = true) {
+  const f0 = kin ? fullIn(tw, a) : a, f1 = kout ? fullOut(tw, b) : b + 4;
+  M.show(sc, f0, f1 + 1); M.mark(f0, 'full', 'in ' + sc); M.mark(f1, 'full', 'out ' + sc);
+}
+const floatScene = (sc, a, b) => M.show(sc, a - 2, b);
+
+/* ---------- EXEMPLO de cenas (apague e crie as do vídeo pelo roteiro + transcrição) ---------- */
+const A = SEG[0], B = SEG[1] ?? Math.round(TL.black * .4), C = SEG[SEG.length - 2] ?? Math.round(TL.black * .8);
+floatScene('#sc1', A, B);
+el('div', 'left:240px;top:200px;width:600px;height:200px', '<div class="head" style="position:absolute;left:40px;top:60px;font-size:60px">um flutuante</div>', '#f1', 'k1').className = 'card';
+pop('#k1', A + 8, { y: 120, scale: .9 });
+fullScene('#sc2', '#tw2', B, C);
+el('div', 'top:700px;font-size:90px', 'uma tela cheia', '#f2', 't2').className = 'center head';
+M.words('#t2', { at: B + 4, mech: 'rise', gaps: [5, 6], dist: 40, frames: 10 });
+fullScene('#sc3', '#tw3', C, TL.black - 2, true, true);
+el('div', 'top:680px;font-size:200px;background:linear-gradient(100deg,#c4a6ff,#934eef,#5b8cff);-webkit-background-clip:text;background-clip:text;color:transparent', 'PALAVRA', '#f3', 'w3').className = 'center head';
+slam('#w3', C + 20, 2.4, 'title-swoosh-4');
+// o soquinho: o motion some quando o punho toma a lente (TL.punch.cover)
+if (TL.punch) ['#sc1', '#sc2', '#sc3'].forEach(s => M.hide(s, TL.punch.cover));
+
+window.__ready = Motion.loaded();
+</script>
+</body>
+</html>

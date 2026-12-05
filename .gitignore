@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+node_modules/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+dist/
+*.zip
+motion/runtime/vendor/gsap.min.js
